@@ -1,0 +1,1523 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex,nofollow">
+  <title>سبد دارایی‌ها و نمودار قیمت</title>
+  <link rel="preload" href="/static/Vazirmatn.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/static/lightweight-charts.standalone.production.js"></script>
+  <style>
+    @font-face {
+      font-family: "Vazirmatn";
+      src: url("/static/Vazirmatn.woff2") format("woff2");
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --target-size: 40px;
+
+      --bg-light: #f2f5fa;
+      --bg-dark: #090e18;
+      --surface-light: #ffffff;
+      --surface-dark: #111929;
+      --surface-2-light: #f6f8fc;
+      --surface-2-dark: #162135;
+      --text-light: #0f172a;
+      --text-dark: #eef3fa;
+      --muted-light: #52627a;
+      --muted-dark: #8fa3c0;
+      --border-light: #d8e1ee;
+      --border-dark: #22324e;
+      --accent-light: #1d4ed8;
+      --accent-dark: #5b9dff;
+      --gain-light: #047857;
+      --gain-dark: #10b981;
+      --loss-light: #be123c;
+      --loss-dark: #fb7185;
+      --avg-light: #b45309;
+      --avg-dark: #f59e0b;
+
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-2: var(--surface-2-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --border: var(--border-light);
+      --accent: var(--accent-light);
+      --gain: var(--gain-light);
+      --loss: var(--loss-light);
+      --avg: var(--avg-light);
+
+      color-scheme: light dark;
+      font-family: "Vazirmatn", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+    }
+
+    @media (pointer: coarse) {
+      :root { --target-size: 44px; }
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --surface-2: var(--surface-2-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --border: var(--border-dark);
+        --accent: var(--accent-dark);
+        --gain: var(--gain-dark);
+        --loss: var(--loss-dark);
+        --avg: var(--avg-dark);
+      }
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: var(--bg-dark);
+      --surface: var(--surface-dark);
+      --surface-2: var(--surface-2-dark);
+      --text: var(--text-dark);
+      --muted: var(--muted-dark);
+      --border: var(--border-dark);
+      --accent: var(--accent-dark);
+      --gain: var(--gain-dark);
+      --loss: var(--loss-dark);
+      --avg: var(--avg-dark);
+    }
+
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-2: var(--surface-2-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --border: var(--border-light);
+      --accent: var(--accent-light);
+      --gain: var(--gain-light);
+      --loss: var(--loss-light);
+      --avg: var(--avg-light);
+    }
+
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --surface-2: light-dark(var(--surface-2-light), var(--surface-2-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --accent: light-dark(var(--accent-light), var(--accent-dark));
+        --gain: light-dark(var(--gain-light), var(--gain-dark));
+        --loss: light-dark(var(--loss-light), var(--loss-dark));
+        --avg: light-dark(var(--avg-light), var(--avg-dark));
+      }
+    }
+
+    @media (forced-colors: active) {
+      :root {
+        --bg: Canvas;
+        --surface: Canvas;
+        --surface-2: Canvas;
+        --text: CanvasText;
+        --muted: GrayText;
+        --border: CanvasText;
+        --accent: Highlight;
+        --gain: CanvasText;
+        --loss: CanvasText;
+        --avg: Highlight;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      block-size: 100%;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      overflow-wrap: break-word;
+      -webkit-font-smoothing: antialiased;
+      text-align: start;
+    }
+
+    :where(button, summary, [tabindex]):focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    :where(button) {
+      font: inherit;
+      color: inherit;
+      touch-action: manipulation;
+      transition: background-color 140ms ease-out, border-color 140ms ease-out, scale 110ms ease-out;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      :where(button):active { scale: 0.96; }
+    }
+
+    [hidden] { display: none !important; }
+
+    /* Native Mobile App Shell:
+       Row 1 = Fixed Chart Stage (never scrolls away)
+       Row 2 = Scrollable Lower Content Pane
+       Row 3 = Thumb-Zone Bottom Dock (Asset Switcher + Nav + Toggles) */
+    .app-shell {
+      block-size: 100dvh;
+      block-size: var(--tg-viewport-stable-height, 100dvb);
+      inline-size: min(100%, 54rem);
+      margin-inline: auto;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr);
+      background: var(--bg);
+      overflow: hidden;
+    }
+
+    .app-shell > * { min-inline-size: 0; }
+
+    @media (width >= 900px) {
+      body { background: color-mix(in oklab, var(--bg) 94%, var(--accent)); }
+      .app-shell {
+        border-inline: 1px solid var(--border);
+        box-shadow: 0 0 40px rgb(0 0 0 / 0.12);
+      }
+    }
+
+    /* =========================
+       1. FIXED CHART STAGE
+       ========================= */
+    .chart-stage {
+      background: var(--surface);
+      border-block-end: 1px solid var(--border);
+      padding-block-start: max(0.55rem, env(safe-area-inset-top, 0px));
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      z-index: 5;
+    }
+
+    .stage-head {
+      padding-inline: 0.9rem;
+      padding-block-end: 0.45rem;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.5rem;
+      min-inline-size: 0;
+    }
+
+    .stage-title-wrap {
+      display: grid;
+      gap: 0.1rem;
+      min-inline-size: 0;
+    }
+
+    .stage-kicker {
+      font-size: 0.76rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      white-space: nowrap;
+    }
+
+    .stage-price-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0.45rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stage-price {
+      font-size: clamp(1.18rem, 1.02rem + 1.1vw, 1.55rem);
+      font-weight: 800;
+      letter-spacing: -0.015em;
+    }
+
+    .stage-alt {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .tf-pills {
+      display: inline-flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 0.55rem;
+      padding: 0.14rem;
+      gap: 0.12rem;
+      flex: none;
+    }
+
+    .tf-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 600;
+      min-block-size: 28px;
+      padding-inline: 0.45rem;
+      border-radius: 0.4rem;
+      cursor: pointer;
+    }
+
+    .tf-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .stage-hud {
+      padding: 0.35rem 0.9rem;
+      background: var(--surface-2);
+      border-block: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.35rem 0.65rem;
+      font-size: 0.74rem;
+      color: var(--muted);
+      min-block-size: 2rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-vals {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .hud-vals strong { color: var(--text); font-weight: 600; }
+
+    .hud-entry {
+      padding: 0.1rem 0.48rem;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 0.71rem;
+      background: color-mix(in oklab, var(--gain) 16%, transparent);
+      color: var(--gain);
+      border: 1px solid color-mix(in oklab, var(--gain) 42%, transparent);
+    }
+
+    .tv-canvas {
+      inline-size: 100%;
+      block-size: clamp(12.5rem, 31dvb, 21rem);
+      direction: ltr;
+    }
+
+    .dot {
+      inline-size: 0.55rem;
+      block-size: 0.55rem;
+      border-radius: 999px;
+      flex: none;
+      display: inline-block;
+    }
+
+    .dot-all { background: #3b82f6; }
+    .dot-sol { background: #a855f7; }
+    .dot-ton { background: #0ea5e9; }
+    .dot-tao { background: #6366f1; }
+
+    .money-rtl {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 0.22rem;
+      white-space: nowrap;
+    }
+
+    .money-rtl .unit {
+      font-size: 0.76em;
+      font-weight: 500;
+      opacity: 0.85;
+    }
+
+    .gain { color: var(--gain); }
+    .loss { color: var(--loss); }
+
+    .pnl-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+      font-size: 0.73rem;
+      font-weight: 700;
+      padding: 0.1rem 0.45rem;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .pnl-pill.gain {
+      background: color-mix(in oklab, var(--gain) 15%, transparent);
+      border-color: color-mix(in oklab, var(--gain) 38%, transparent);
+    }
+
+    .pnl-pill.loss {
+      background: color-mix(in oklab, var(--loss) 15%, transparent);
+      border-color: color-mix(in oklab, var(--loss) 38%, transparent);
+    }
+
+    .avg-chip {
+      font-size: 0.71rem;
+      padding: 0.08rem 0.45rem;
+      border-radius: 999px;
+      background: color-mix(in oklab, var(--avg) 14%, transparent);
+      color: var(--avg);
+      border: 1px solid color-mix(in oklab, var(--avg) 38%, transparent);
+      white-space: nowrap;
+    }
+
+    /* =========================
+       2. SCROLLABLE CONTENT SHEET
+       ========================= */
+    .scroll-sheet {
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 0.75rem 0.85rem 1rem;
+      display: grid;
+      align-content: start;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.75rem;
+      scrollbar-color: var(--muted) transparent;
+    }
+
+    .scroll-sheet > * { min-inline-size: 0; }
+
+    .section-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.95rem;
+      padding: 0.75rem 0.85rem;
+      display: grid;
+      gap: 0.55rem;
+      min-inline-size: 0;
+    }
+
+    .section-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    /* Horizontal swipeable entry zoom chips */
+    .entries-scroller {
+      display: flex;
+      gap: 0.4rem;
+      overflow-x: auto;
+      scroll-snap-type: inline proximity;
+      scrollbar-width: none;
+      padding-block: 0.1rem;
+    }
+
+    .entries-scroller::-webkit-scrollbar { display: none; }
+
+    .entry-chip {
+      flex: none;
+      scroll-snap-align: start;
+      min-block-size: 38px;
+      padding: 0.28rem 0.65rem;
+      border-radius: 0.65rem;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 0.74rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.32rem;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .entry-chip.active,
+    .entry-chip:hover {
+      border-color: var(--gain);
+      background: color-mix(in oklab, var(--gain) 14%, var(--surface));
+    }
+
+    .entry-chip .arrow { color: var(--gain); font-size: 0.68rem; }
+
+    /* Compact 2-column KPI grid */
+    .kpi-mini-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.55rem;
+    }
+
+    .kpi-mini {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      padding: 0.6rem 0.7rem;
+      display: grid;
+      gap: 0.15rem;
+      min-inline-size: 0;
+    }
+
+    .kpi-mini-label { font-size: 0.71rem; color: var(--muted); }
+    .kpi-mini-val { font-size: 0.9rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .kpi-mini-sub { font-size: 0.7rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    /* Mobile-native list items (Wallets, Holdings, Buy Lots) */
+    .list-stack {
+      display: grid;
+      gap: 0.45rem;
+    }
+
+    .list-row {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.85rem;
+      padding: 0.65rem 0.8rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      min-inline-size: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    button.list-row {
+      inline-size: 100%;
+      cursor: pointer;
+      text-align: start;
+    }
+
+    button.list-row:hover {
+      border-color: var(--accent);
+    }
+
+    .row-main {
+      display: grid;
+      gap: 0.12rem;
+      min-inline-size: 0;
+    }
+
+    .row-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+
+    .row-sub {
+      font-size: 0.73rem;
+      color: var(--muted);
+    }
+
+    .row-end {
+      display: grid;
+      justify-items: end;
+      gap: 0.12rem;
+      flex: none;
+    }
+
+    .row-val { font-size: 0.88rem; font-weight: 700; }
+    .row-meta { font-size: 0.72rem; color: var(--muted); }
+
+    .badge {
+      display: inline-block;
+      padding: 0.08rem 0.42rem;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+    }
+
+    .badge-dep { color: var(--gain); border-color: color-mix(in oklab, var(--gain) 45%, transparent); }
+    .badge-stake { color: var(--accent); border-color: color-mix(in oklab, var(--accent) 45%, transparent); }
+
+    details.note-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.85rem;
+      padding: 0.55rem 0.85rem;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    details.note-box summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--text);
+      min-block-size: 36px;
+      display: flex;
+      align-items: center;
+    }
+
+    details.note-box p { margin: 0.4rem 0 0; line-height: 1.65; }
+
+    /* =========================
+       3. THUMB-ZONE BOTTOM DOCK
+       ========================= */
+    .bottom-dock {
+      position: relative;
+      background: color-mix(in oklab, var(--surface) 96%, transparent);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-block-start: 1px solid var(--border);
+      padding-block: 0.48rem max(0.95rem, env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px));
+      padding-inline: max(0.65rem, env(safe-area-inset-right, 0px)) max(0.65rem, env(safe-area-inset-left, 0px));
+      display: grid;
+      gap: 0.45rem;
+      z-index: 30;
+    }
+
+    .bottom-dock button > * {
+      pointer-events: none;
+    }
+
+    /* Row A of Bottom Dock: Asset Switcher */
+    .asset-dock {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.35rem;
+    }
+
+    .asset-pill {
+      min-block-size: 38px;
+      padding: 0.25rem 0.35rem;
+      border-radius: 0.65rem;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.3rem;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .asset-pill[aria-selected="true"] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .asset-pill[aria-selected="true"] .dot {
+      background: #ffffff;
+    }
+
+    /* Row B of Bottom Dock: Mobile App Nav + Currency/Theme Toggles */
+    .nav-dock {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr)) auto auto;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .nav-btn {
+      position: relative;
+      min-block-size: var(--target-size);
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 0.65rem;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      gap: 0.1rem;
+      padding: 0.2rem 0.25rem;
+      font-size: 0.72rem;
+      font-weight: 600;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .nav-btn svg {
+      inline-size: 1.15rem;
+      block-size: 1.15rem;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .nav-btn[aria-selected="true"] {
+      color: var(--accent);
+      background: color-mix(in oklab, var(--accent) 12%, transparent);
+    }
+
+    .nav-btn[aria-selected="true"]::before {
+      content: "";
+      position: absolute;
+      inset: 0 25% auto;
+      border-block-start: 2.5px solid var(--accent);
+      border-radius: 0 0 3px 3px;
+    }
+
+    .dock-toggle {
+      min-block-size: var(--target-size);
+      padding-inline: 0.65rem;
+      border-radius: 0.7rem;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.25rem;
+      white-space: nowrap;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .dock-toggle:hover { border-color: var(--accent); }
+
+    .dock-icon {
+      inline-size: var(--target-size);
+      padding: 0;
+      font-size: 1rem;
+    }
+
+    .status-box {
+      max-inline-size: 26rem;
+      margin: 4rem auto;
+      text-align: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      padding: 1.75rem;
+    }
+
+    .hidden { display: none !important; }
+    bdi { unicode-bidi: isolate; }
+  </style>
+</head>
+<body>
+  <div id="statusView" class="status-box" role="status" aria-live="polite">
+    <h1 id="statusTitle" style="font-size:1.05rem;margin:0 0 0.5rem;">در حال دریافت اطلاعات سبد…</h1>
+    <p id="statusDesc" style="margin:0;color:var(--muted);font-size:0.84rem;">اعتبار دسترسی تلگرام شما در حال بررسی است.</p>
+  </div>
+
+  <div id="app" class="app-shell hidden">
+    <!-- 1. FIXED CHART STAGE -->
+    <section class="chart-stage" aria-label="نمودار ثابت">
+      <div class="stage-head">
+        <div class="stage-title-wrap">
+          <div class="stage-kicker" id="stageKicker">
+            <span class="dot dot-all" aria-hidden="true"></span>
+            <span>ارزش کل سبد دارایی‌ها</span>
+          </div>
+          <div class="stage-price-row">
+            <span class="stage-price" id="stagePrice">—</span>
+            <span class="pnl-pill gain" id="stagePnlPill">—</span>
+          </div>
+          <div class="stage-alt" id="stageAlt">—</div>
+        </div>
+
+        <div class="tf-pills" role="group" aria-label="بازه زمانی" id="tfGroup">
+          <button type="button" class="tf-btn" data-days="30">۱م</button>
+          <button type="button" class="tf-btn" data-days="90">۳م</button>
+          <button type="button" class="tf-btn active" data-days="210">۶م</button>
+          <button type="button" class="tf-btn" data-days="0">همه</button>
+        </div>
+      </div>
+
+      <div class="stage-hud" id="stageHud"></div>
+      <div class="tv-canvas" id="tvMain"></div>
+    </section>
+
+    <!-- 2. SCROLLABLE LOWER SHEET -->
+    <main class="scroll-sheet" id="scrollSheet">
+      <!-- View: Overview + Entry chips -->
+      <div id="view-overview" class="list-stack" role="tabpanel" aria-labelledby="nav-overview">
+        <section class="section-card">
+          <div class="section-title">
+            <span id="entriesTitle">نقاط ورود شما (برای زوم لمس کنید)</span>
+            <span id="entriesLegend" style="font-weight:500;">┄ هزینه خرید</span>
+          </div>
+          <div class="entries-scroller" id="entriesScroller"></div>
+        </section>
+
+        <section class="kpi-mini-grid" id="kpiMiniGrid"></section>
+
+        <section id="walletQuickWrap" class="list-stack"></section>
+
+        <details class="note-box">
+          <summary>نحوه محاسبه سود و زیان</summary>
+          <p>
+            فقط دارایی‌هایی محاسبه شده‌اند که هم‌اکنون داخل کیف پول‌های شما هستند (شامل استیک STON.fi و ساب‌نت‌های Bittensor).
+            در حالت «همه» مجموع ارزش تومنی/دلاری کل سبد نمایش داده می‌شود و با انتخاب هر دارایی، نمودار قیمت واحد همان ارز باز می‌شود.
+          </p>
+        </details>
+      </div>
+
+      <!-- View: Holdings -->
+      <div id="view-holdings" class="list-stack hidden" role="tabpanel" aria-labelledby="nav-holdings" hidden></div>
+
+      <!-- View: Buy Lots -->
+      <div id="view-buys" class="list-stack hidden" role="tabpanel" aria-labelledby="nav-buys" hidden></div>
+    </main>
+
+    <!-- 3. THUMB-ZONE BOTTOM DOCK -->
+    <footer class="bottom-dock">
+      <div class="asset-dock" role="tablist" aria-label="انتخاب سبد یا دارایی" id="assetDock">
+        <button type="button" role="tab" class="asset-pill" aria-selected="true" data-asset="all">
+          <span class="dot dot-all" aria-hidden="true"></span><span>همه</span>
+        </button>
+        <button type="button" role="tab" class="asset-pill" aria-selected="false" data-asset="solana">
+          <span class="dot dot-sol" aria-hidden="true"></span><bdi dir="ltr" id="dockLabel-solana">SOL</bdi>
+        </button>
+        <button type="button" role="tab" class="asset-pill" aria-selected="false" data-asset="ton">
+          <span class="dot dot-ton" aria-hidden="true"></span><bdi dir="ltr" id="dockLabel-ton">TON</bdi>
+        </button>
+        <button type="button" role="tab" class="asset-pill" aria-selected="false" data-asset="bittensor">
+          <span class="dot dot-tao" aria-hidden="true"></span><bdi dir="ltr" id="dockLabel-bittensor">TAO</bdi>
+        </button>
+      </div>
+
+      <nav class="nav-dock" role="tablist" aria-label="بخش‌های برنامه">
+        <button type="button" role="tab" class="nav-btn" id="nav-overview" aria-selected="true" data-view="overview">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>
+          <span>خلاصه</span>
+        </button>
+        <button type="button" role="tab" class="nav-btn" id="nav-holdings" aria-selected="false" data-view="holdings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>
+          <span>دارایی‌ها</span>
+        </button>
+        <button type="button" role="tab" class="nav-btn" id="nav-buys" aria-selected="false" data-view="buys">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+          <span>خریدها</span>
+        </button>
+
+        <button type="button" class="dock-toggle" id="currencyToggle" aria-label="تغییر واحد بین تومان و دلار">
+          <span id="currencyLabel">تومان ⇄ $</span>
+        </button>
+
+        <button type="button" class="dock-toggle dock-icon" id="themeToggle" aria-label="تغییر حالت روشن یا تاریک">
+          ◐
+        </button>
+      </nav>
+    </footer>
+  </div>
+
+  <script>
+    const REQUIRE_TG_INITDATA = __REQUIRE_TG_INITDATA__;
+
+    const CHART_THEMES = {
+      dark: {
+        surface: "#111929",
+        muted: "#8fa3c0",
+        grid: "rgba(34, 50, 78, 0.52)",
+        border: "#22324e",
+        gain: "#10b981",
+        avg: "#f59e0b",
+      },
+      light: {
+        surface: "#ffffff",
+        muted: "#52627a",
+        grid: "rgba(216, 225, 238, 0.85)",
+        border: "#d8e1ee",
+        gain: "#047857",
+        avg: "#b45309",
+      },
+    };
+
+    const ASSET_STYLE = {
+      all: {
+        label: "کل سبد",
+        dot: "dot-all",
+        line: "#3b82f6",
+        top: "rgba(59, 130, 246, 0.28)",
+        bottom: "rgba(59, 130, 246, 0.02)",
+      },
+      solana: {
+        label: "Solana",
+        dot: "dot-sol",
+        line: "#a855f7",
+        top: "rgba(168, 85, 247, 0.28)",
+        bottom: "rgba(168, 85, 247, 0.02)",
+      },
+      ton: {
+        label: "TON",
+        dot: "dot-ton",
+        line: "#0ea5e9",
+        top: "rgba(14, 165, 233, 0.28)",
+        bottom: "rgba(14, 165, 233, 0.02)",
+      },
+      bittensor: {
+        label: "Bittensor",
+        dot: "dot-tao",
+        line: "#6366f1",
+        top: "rgba(99, 102, 241, 0.28)",
+        bottom: "rgba(99, 102, 241, 0.02)",
+      },
+    };
+
+    let data = null;
+    let currency = "irt";
+    let selectedAsset = "all"; // Default to combined total portfolio ("همه")!
+    let selectedView = "overview";
+    let activeDays = 210;
+    let themeOverride = localStorage.getItem("wt_theme") || "";
+    let chartInstance = null;
+    let resizeObs = null;
+
+    function isDarkMode() {
+      const explicit = document.documentElement.getAttribute("data-theme");
+      if (explicit === "dark") return true;
+      if (explicit === "light") return false;
+      return window.matchMedia("(prefers-color-scheme: dark)").matches;
+    }
+
+    function applyTheme() {
+      const root = document.documentElement;
+      if (themeOverride === "dark" || themeOverride === "light") {
+        root.setAttribute("data-theme", themeOverride);
+      } else if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.colorScheme) {
+        root.setAttribute("data-theme", window.Telegram.WebApp.colorScheme);
+      } else {
+        root.removeAttribute("data-theme");
+      }
+      const btn = document.getElementById("themeToggle");
+      if (btn) btn.textContent = isDarkMode() ? "☀" : "☾";
+    }
+
+    function toFa(str) {
+      const m = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
+      return String(str).replace(/[0-9]/g, (d) => m[Number(d)]);
+    }
+
+    function fmtUsdText(v, signed = false) {
+      const n = Number(v || 0);
+      const dec = Math.abs(n) > 0 && Math.abs(n) < 1 ? 4 : 2;
+      const s = Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+      const p = n < 0 ? "-$" : signed && n > 0 ? "+$" : "$";
+      return p + s;
+    }
+
+    function fmtUsdHtml(v, signed = false) {
+      return `<bdi dir="ltr">${fmtUsdText(v, signed)}</bdi>`;
+    }
+
+    function fmtIrtHtml(v, signed = false) {
+      const n = Math.round(Number(v || 0));
+      const numStr = toFa(Math.abs(n).toLocaleString("en-US"));
+      const sign = n < 0 ? "−" : signed && n > 0 ? "+" : "";
+      return `<span class="money-rtl"><bdi dir="ltr">${sign}${numStr}</bdi><span class="unit">تومان</span></span>`;
+    }
+
+    function fmtCompactIrt(v) {
+      const n = Number(v || 0);
+      if (Math.abs(n) >= 1_000_000) return toFa((n / 1_000_000).toFixed(1)) + " م‌ت";
+      if (Math.abs(n) >= 1_000) return toFa(Math.round(n / 1_000).toLocaleString("en-US")) + " ه‌ت";
+      return toFa(Math.round(n).toLocaleString("en-US"));
+    }
+
+    function fmtMoneyHtml(u, i, signed = false) {
+      return currency === "irt" ? fmtIrtHtml(i, signed) : fmtUsdHtml(u, signed);
+    }
+
+    function fmtPctHtml(v) {
+      const n = Number(v || 0);
+      const arrow = n > 0 ? "▲" : n < 0 ? "▼" : "•";
+      const sign = n > 0 ? "+" : n < 0 ? "−" : "";
+      return `<span aria-hidden="true">${arrow}</span> <bdi dir="ltr">${sign}${toFa(Math.abs(n).toFixed(1))}٪</bdi>`;
+    }
+
+    function fmtAmt(v) {
+      const n = Number(v || 0);
+      if (n >= 100) return n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+      if (n >= 1) return n.toLocaleString("en-US", { maximumFractionDigits: 4 });
+      return n.toLocaleString("en-US", { maximumFractionDigits: 6 });
+    }
+
+    function showError(title, desc) {
+      document.getElementById("app").classList.add("hidden");
+      document.getElementById("statusView").classList.remove("hidden");
+      document.getElementById("statusTitle").textContent = title;
+      document.getElementById("statusDesc").textContent = desc;
+    }
+
+    function renderStageAndChart() {
+      if (resizeObs) { resizeObs.disconnect(); resizeObs = null; }
+      if (chartInstance) { chartInstance.remove(); chartInstance = null; }
+
+      const ac = data.asset_charts[selectedAsset];
+      const style = ASSET_STYLE[selectedAsset];
+      const theme = isDarkMode() ? CHART_THEMES.dark : CHART_THEMES.light;
+      const isAll = selectedAsset === "all";
+
+      // Stage header
+      document.getElementById("stageKicker").innerHTML = `
+        <span class="dot ${style.dot}" aria-hidden="true"></span>
+        <span>${isAll ? "ارزش کل سبد (۳ کیف پول)" : `قیمت واحد ${ac.title}`}</span>
+      `;
+
+      const curVal = currency === "irt" ? ac.current_price_irt : ac.current_price_usd;
+      const refVal = currency === "irt" ? ac.avg_entry_irt : ac.avg_entry_usd;
+      const pnlPct = isAll
+        ? (currency === "irt" ? data.totals.pnl_irt_pct : data.totals.pnl_usd_pct)
+        : (refVal > 0 ? ((curVal - refVal) / refVal) * 100 : 0);
+      const cls = pnlPct >= 0 ? "gain" : "loss";
+
+      document.getElementById("stagePrice").innerHTML = fmtMoneyHtml(ac.current_price_usd, ac.current_price_irt);
+      const pill = document.getElementById("stagePnlPill");
+      pill.className = "pnl-pill " + cls;
+      pill.innerHTML = fmtPctHtml(pnlPct);
+
+      const altMain = currency === "irt" ? fmtUsdHtml(ac.current_price_usd) : fmtIrtHtml(ac.current_price_irt);
+      const refChipLabel = isAll ? "هزینه خرید" : "میانگین ورود";
+      const refChipVal = fmtMoneyHtml(ac.avg_entry_usd, ac.avg_entry_irt);
+      document.getElementById("stageAlt").innerHTML = `
+        <span>معادل ${altMain}</span>
+        ${refVal > 0 ? `<span class="avg-chip">${refChipLabel}: ${refChipVal}</span>` : ""}
+      `;
+
+      // Chart
+      const container = document.getElementById("tvMain");
+      const hudEl = document.getElementById("stageHud");
+      const entriesEl = document.getElementById("entriesScroller");
+      entriesEl.innerHTML = "";
+
+      if (typeof LightweightCharts === "undefined" || !ac.points || !ac.points.length) return;
+
+      chartInstance = LightweightCharts.createChart(container, {
+        layout: {
+          background: { type: "solid", color: theme.surface },
+          textColor: theme.muted,
+          fontFamily: '"Vazirmatn", system-ui, sans-serif',
+          fontSize: 11,
+        },
+        grid: {
+          vertLines: { color: theme.grid },
+          horzLines: { color: theme.grid },
+        },
+        rightPriceScale: {
+          borderColor: theme.border,
+          scaleMargins: { top: 0.14, bottom: 0.14 },
+        },
+        timeScale: {
+          borderColor: theme.border,
+          timeVisible: false,
+        },
+        crosshair: {
+          mode: LightweightCharts.CrosshairMode.Magnet,
+          vertLine: { color: style.line, labelBackgroundColor: style.line },
+          horzLine: { color: style.line, labelBackgroundColor: style.line },
+        },
+        localization: {
+          priceFormatter: (p) =>
+            currency === "irt" ? fmtCompactIrt(p) : fmtUsdText(p),
+        },
+      });
+
+      const areaSeries = chartInstance.addAreaSeries({
+        lineColor: style.line,
+        topColor: style.top,
+        bottomColor: style.bottom,
+        lineWidth: 2.3,
+        priceLineVisible: true,
+        lastValueVisible: true,
+        autoscaleInfoProvider: (original) => {
+          const res = original();
+          if (res && res.priceRange && res.priceRange.minValue < 0) {
+            res.priceRange.minValue = 0;
+          }
+          return res;
+        },
+      });
+
+      const ptMap = new Map();
+      const seriesData = ac.points.map((pt) => {
+        ptMap.set(pt.time, pt);
+        return { time: pt.time, value: currency === "irt" ? pt.irt : pt.usd };
+      });
+      areaSeries.setData(seriesData);
+
+      // In "همه" portfolio mode: draw stepping cumulative cost-basis line;
+      // In single-asset mode: draw horizontal dashed average entry price line!
+      if (isAll) {
+        const costLine = chartInstance.addLineSeries({
+          color: theme.avg,
+          lineWidth: 1.6,
+          lineStyle: LightweightCharts.LineStyle.Dashed,
+          priceLineVisible: false,
+          lastValueVisible: true,
+          crosshairMarkerVisible: false,
+          autoscaleInfoProvider: (original) => {
+            const res = original();
+            if (res && res.priceRange && res.priceRange.minValue < 0) {
+              res.priceRange.minValue = 0;
+            }
+            return res;
+          },
+        });
+        costLine.setData(
+          ac.points.map((pt) => ({
+            time: pt.time,
+            value: currency === "irt" ? pt.cost_irt : pt.cost_usd,
+          }))
+        );
+      } else if (refVal > 0) {
+        areaSeries.createPriceLine({
+          price: refVal,
+          color: theme.avg,
+          lineWidth: 1.5,
+          lineStyle: LightweightCharts.LineStyle.Dashed,
+          axisLabelVisible: true,
+          title: "میانگین ورود",
+        });
+      }
+
+      // Entry markers (clean arrows, zero overlapping labels)
+      const markerByDate = new Map();
+      const validTimes = new Set(seriesData.map((d) => d.time));
+      const snapped = [];
+      (ac.markers || []).forEach((m) => {
+        let t = m.time;
+        if (!validTimes.has(t)) {
+          const prior = seriesData.filter((d) => d.time <= t);
+          if (prior.length) t = prior[prior.length - 1].time;
+          else if (seriesData.length) t = seriesData[0].time;
+          else return;
+        }
+        if (!markerByDate.has(t)) markerByDate.set(t, []);
+        markerByDate.get(t).push(m);
+        snapped.push({ ...m, snappedTime: t });
+      });
+      snapped.sort((a, b) => (a.snappedTime < b.snappedTime ? -1 : a.snappedTime > b.snappedTime ? 1 : 0));
+
+      areaSeries.setMarkers(
+        snapped.map((m) => ({
+          time: m.snappedTime,
+          position: "belowBar",
+          color: theme.gain,
+          shape: "arrowUp",
+          text: "",
+          size: 1.2,
+        }))
+      );
+
+      // Apply active timeframe
+      const applyRange = (days) => {
+        if (!days || seriesData.length < 2) {
+          chartInstance.timeScale().fitContent();
+          return;
+        }
+        const lastT = seriesData[seriesData.length - 1].time;
+        const firstT = seriesData[0].time;
+        const fromStr = new Date(new Date(lastT + "T00:00:00Z").getTime() - days * 86400_000)
+          .toISOString()
+          .slice(0, 10);
+        chartInstance.timeScale().setVisibleRange({
+          from: fromStr < firstT ? firstT : fromStr,
+          to: lastT,
+        });
+      };
+      applyRange(activeDays);
+
+      // Crosshair HUD
+      const renderHud = (pt, forced = null) => {
+        if (!pt) return;
+        const list = forced || markerByDate.get(pt.time) || [];
+        const badges = list
+          .map((m) => {
+            const cost = fmtMoneyHtml(m.usd_value, m.irt_value);
+            return isAll
+              ? `<span class="hud-entry">▲ خرید <bdi dir="ltr">${m.asset}</bdi> · ${cost}</span>`
+              : `<span class="hud-entry">▲ ورود <bdi dir="ltr">${fmtAmt(m.amount)} ${m.asset}</bdi> · ${cost}</span>`;
+          })
+          .join(" ");
+
+        hudEl.innerHTML = `
+          <div class="hud-vals">
+            <span><strong>${toFa(pt.jalali)}</strong></span>
+            <span>${isAll ? "ارزش:" : "قیمت:"} <strong>${fmtMoneyHtml(pt.usd, pt.irt)}</strong></span>
+            <span>تتر: <strong><bdi dir="ltr">${toFa(pt.usd_irt.toLocaleString("en-US"))}</bdi></strong></span>
+          </div>
+          ${badges ? `<div>${badges}</div>` : ""}
+        `;
+      };
+      renderHud(ac.points[ac.points.length - 1]);
+
+      chartInstance.subscribeCrosshairMove((param) => {
+        if (!param || !param.time) {
+          renderHud(ac.points[ac.points.length - 1]);
+          return;
+        }
+        const pt = ptMap.get(typeof param.time === "string" ? param.time : "");
+        if (pt) renderHud(pt);
+      });
+
+      // Entry chips in scrollable sheet
+      document.getElementById("entriesTitle").textContent = isAll
+        ? `نقاط ورود کل سبد (${toFa(snapped.length)} روز خرید)`
+        : `پله‌های ورود ${ac.symbol} (${toFa(snapped.length)} پله)`;
+      document.getElementById("entriesLegend").textContent = isAll ? "┄ هزینه خرید تجمعی" : "┄ میانگین ورود";
+
+      // Show newest entries first in the thumb scroller
+      [...snapped].reverse().forEach((m) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "entry-chip";
+        const rightTxt = isAll
+          ? `<bdi dir="ltr">${m.asset}</bdi> · ${currency === "irt" ? fmtCompactIrt(m.irt_value) : fmtUsdText(m.usd_value)}`
+          : `<bdi dir="ltr">${fmtAmt(m.amount)}</bdi> · ${currency === "irt" ? fmtCompactIrt(m.unit_irt) : fmtUsdText(m.unit_usd)}`;
+        chip.innerHTML = `<span class="arrow" aria-hidden="true">▲</span><span>${toFa(m.jalali)}</span><span>·</span><span>${rightTxt}</span>`;
+        chip.onclick = () => {
+          entriesEl.querySelectorAll(".entry-chip").forEach((c) => c.classList.remove("active"));
+          chip.classList.add("active");
+          const center = new Date(m.snappedTime + "T00:00:00Z").getTime();
+          const fromStr = new Date(center - 16 * 86400_000).toISOString().slice(0, 10);
+          const toStr = new Date(Math.min(Date.now(), center + 16 * 86400_000)).toISOString().slice(0, 10);
+          chartInstance.timeScale().setVisibleRange({
+            from: fromStr < seriesData[0].time ? seriesData[0].time : fromStr,
+            to: toStr > seriesData[seriesData.length - 1].time ? seriesData[seriesData.length - 1].time : toStr,
+          });
+          const pt = ptMap.get(m.snappedTime);
+          if (pt) renderHud(pt, [m]);
+        };
+        entriesEl.appendChild(chip);
+      });
+
+      resizeObs = new ResizeObserver((entries) => {
+        for (const e of entries) {
+          const { width, height } = e.contentRect;
+          if (width > 0 && height > 0) chartInstance.applyOptions({ width, height });
+        }
+      });
+      resizeObs.observe(container);
+    }
+
+    function renderLowerSheet() {
+      const isAll = selectedAsset === "all";
+      const scope = isAll ? data.totals : data.wallets[selectedAsset];
+      const costU = scope.cost_usd ?? scope.net_invested_usd;
+      const costI = scope.cost_irt ?? scope.net_invested_irt;
+      const avgRate = scope.avg_buy_irt_rate || data.usd_irt_rate;
+
+      // 1. Overview KPI mini cards
+      const pnlUCls = scope.pnl_usd >= 0 ? "gain" : "loss";
+      const pnlICls = scope.pnl_irt >= 0 ? "gain" : "loss";
+      document.getElementById("kpiMiniGrid").innerHTML = `
+        <div class="kpi-mini">
+          <span class="kpi-mini-label">هزینه خرید فعلی</span>
+          <span class="kpi-mini-val">${fmtMoneyHtml(costU, costI)}</span>
+          <span class="kpi-mini-sub">دلار خرید: <bdi dir="ltr">${toFa(Number(avgRate).toLocaleString("en-US"))}</bdi> ت</span>
+        </div>
+        <div class="kpi-mini">
+          <span class="kpi-mini-label">سود/زیان تومنی</span>
+          <span class="kpi-mini-val ${pnlICls}">${fmtIrtHtml(scope.pnl_irt, true)}</span>
+          <span class="kpi-mini-sub ${pnlICls}">${fmtPctHtml(scope.pnl_irt_pct)}</span>
+        </div>
+        <div class="kpi-mini">
+          <span class="kpi-mini-label">سود/زیان دلاری</span>
+          <span class="kpi-mini-val ${pnlUCls}">${fmtUsdHtml(scope.pnl_usd, true)}</span>
+          <span class="kpi-mini-sub ${pnlUCls}">${fmtPctHtml(scope.pnl_usd_pct)}</span>
+        </div>
+        <div class="kpi-mini">
+          <span class="kpi-mini-label">نرخ تتر امروز</span>
+          <span class="kpi-mini-val">${fmtIrtHtml(data.usd_irt_rate)}</span>
+          <span class="kpi-mini-sub">بروزرسانی ${toFa(data.updated_jalali)}</span>
+        </div>
+      `;
+
+      // Quick wallet switcher rows (shown when viewing "همه")
+      const wWrap = document.getElementById("walletQuickWrap");
+      wWrap.innerHTML = "";
+      if (isAll) {
+        ["solana", "ton", "bittensor"].forEach((k) => {
+          const w = data.wallets[k];
+          const ac = data.asset_charts[k];
+          const st = ASSET_STYLE[k];
+          const pVal = currency === "irt" ? w.pnl_irt : w.pnl_usd;
+          const pPct = currency === "irt" ? w.pnl_irt_pct : w.pnl_usd_pct;
+          const pCls = pVal >= 0 ? "gain" : "loss";
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "list-row";
+          btn.innerHTML = `
+            <div class="row-main">
+              <div class="row-title">
+                <span class="dot ${st.dot}" aria-hidden="true"></span>
+                <bdi dir="ltr">${ac.symbol}</bdi>
+                <span class="badge">${st.label}</span>
+              </div>
+              <div class="row-sub">موجودی: <bdi dir="ltr">${fmtAmt(ac.held_amount)} ${ac.symbol}</bdi> · ${toFa(ac.entry_count)} پله خرید</div>
+            </div>
+            <div class="row-end">
+              <span class="row-val">${fmtMoneyHtml(w.current_usd, w.current_irt)}</span>
+              <span class="row-meta ${pCls}">${fmtPctHtml(pPct)}</span>
+            </div>
+          `;
+          btn.onclick = () => selectAsset(k);
+          wWrap.appendChild(btn);
+        });
+      }
+
+      // 2. Holdings view
+      const hWrap = document.getElementById("view-holdings");
+      hWrap.innerHTML = "";
+      const chains = isAll ? ["solana", "ton", "bittensor"] : [selectedAsset];
+      const holdings = chains
+        .flatMap((c) => data.wallets[c].holdings)
+        .sort((a, b) => b.value_usd - a.value_usd);
+
+      const hHead = document.createElement("div");
+      hHead.className = "section-title";
+      hHead.style.paddingInline = "0.2rem";
+      hHead.innerHTML = `<span>دارایی‌های فعلی (${isAll ? "همه کیف پول‌ها" : ASSET_STYLE[selectedAsset].label})</span><span>${toFa(holdings.length)} مورد</span>`;
+      hWrap.appendChild(hHead);
+
+      holdings.forEach((h) => {
+        const unitHtml =
+          currency === "irt"
+            ? fmtIrtHtml(h.price_usd * data.usd_irt_rate)
+            : fmtUsdHtml(h.price_usd);
+        const div = document.createElement("div");
+        div.className = "list-row";
+        div.innerHTML = `
+          <div class="row-main">
+            <div class="row-title">
+              <bdi dir="ltr">${h.symbol}</bdi>
+              ${h.staked ? '<span class="badge badge-stake">استیک</span>' : ""}
+              <span class="badge">${ASSET_STYLE[h.chain]?.label || h.chain}</span>
+            </div>
+            <div class="row-sub">مقدار: <bdi dir="ltr">${fmtAmt(h.amount)}</bdi> · قیمت واحد: ${unitHtml}</div>
+          </div>
+          <div class="row-end">
+            <span class="row-val">${fmtMoneyHtml(h.value_usd, h.value_irt)}</span>
+            <span class="row-meta">${currency === "irt" ? fmtUsdHtml(h.value_usd) : fmtIrtHtml(h.value_irt)}</span>
+          </div>
+        `;
+        hWrap.appendChild(div);
+      });
+
+      // 3. Buy lots view
+      const bWrap = document.getElementById("view-buys");
+      bWrap.innerHTML = "";
+      const txs = data.transactions.filter((t) => isAll || t.chain === selectedAsset);
+
+      const bHead = document.createElement("div");
+      bHead.className = "section-title";
+      bHead.style.paddingInline = "0.2rem";
+      bHead.innerHTML = `<span>پله‌های خرید فعلی (${isAll ? "کل سبد" : ASSET_STYLE[selectedAsset].label})</span><span>${toFa(txs.length)} خرید</span>`;
+      bWrap.appendChild(bHead);
+
+      if (!txs.length) {
+        const empty = document.createElement("div");
+        empty.className = "section-card";
+        empty.textContent = "پله خریدی ثبت نشده است.";
+        bWrap.appendChild(empty);
+      } else {
+        txs.forEach((tx) => {
+          const unitIrt = Math.round(tx.usd_price * tx.irt_rate);
+          const unitHtml = currency === "irt" ? fmtIrtHtml(unitIrt) : fmtUsdHtml(tx.usd_price);
+          const div = document.createElement("div");
+          div.className = "list-row";
+          div.innerHTML = `
+            <div class="row-main">
+              <div class="row-title">
+                <span class="badge badge-dep"><bdi dir="ltr">${tx.asset}</bdi></span>
+                <span>${toFa(tx.jalali_date)}</span>
+              </div>
+              <div class="row-sub">
+                مقدار: <bdi dir="ltr">${fmtAmt(tx.amount)}</bdi> · واحد: ${unitHtml} · دلار: <bdi dir="ltr">${toFa(Number(tx.irt_rate).toLocaleString("en-US"))}</bdi>
+              </div>
+            </div>
+            <div class="row-end">
+              <span class="row-val">${fmtMoneyHtml(tx.usd_value, tx.irt_value)}</span>
+              <span class="row-meta">${ASSET_STYLE[tx.chain]?.label || tx.chain}</span>
+            </div>
+          `;
+          bWrap.appendChild(div);
+        });
+      }
+    }
+
+    function tgHaptic() {
+      try {
+        window.Telegram?.WebApp?.HapticFeedback?.selectionChanged?.();
+      } catch (_) {}
+    }
+
+    function selectAsset(assetKey) {
+      if (!data || !data.asset_charts || !data.asset_charts[assetKey]) return;
+      selectedAsset = assetKey;
+      document.querySelectorAll('#assetDock [role="tab"]').forEach((b) => {
+        b.setAttribute("aria-selected", b.getAttribute("data-asset") === assetKey ? "true" : "false");
+      });
+      tgHaptic();
+      renderAll();
+      document.getElementById("scrollSheet").scrollTop = 0;
+    }
+
+    function selectView(viewKey) {
+      selectedView = viewKey;
+      document.querySelectorAll('.nav-dock [role="tab"]').forEach((b) => {
+        b.setAttribute("aria-selected", b.getAttribute("data-view") === viewKey ? "true" : "false");
+      });
+      ["overview", "holdings", "buys"].forEach((v) => {
+        const panel = document.getElementById(`view-${v}`);
+        const isHidden = v !== viewKey;
+        panel.hidden = isHidden;
+        panel.classList.toggle("hidden", isHidden);
+      });
+      tgHaptic();
+      document.getElementById("scrollSheet").scrollTop = 0;
+    }
+
+    function renderAll() {
+      if (!data || !data.ready) return;
+      ["solana", "ton", "bittensor"].forEach((k) => {
+        const el = document.getElementById(`dockLabel-${k}`);
+        if (el && data.asset_charts && data.asset_charts[k] && data.asset_charts[k].symbol) {
+          el.textContent = data.asset_charts[k].symbol;
+        }
+      });
+      document.getElementById("currencyLabel").textContent = currency === "irt" ? "تومان ⇄ $" : "$ ⇄ تومان";
+      renderStageAndChart();
+      renderLowerSheet();
+    }
+
+    // Wire bottom asset dock directly on each button
+    document.querySelectorAll('#assetDock [data-asset]').forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectAsset(btn.getAttribute("data-asset"));
+      });
+    });
+
+    // Wire bottom nav tabs directly on each button
+    document.querySelectorAll('.nav-dock [data-view]').forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectView(btn.getAttribute("data-view"));
+      });
+    });
+
+    // Wire timeframe pills
+    document.querySelectorAll("#tfGroup .tf-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#tfGroup .tf-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeDays = Number(btn.getAttribute("data-days"));
+        tgHaptic();
+        renderStageAndChart();
+      });
+    });
+
+    // Currency toggle at bottom dock
+    document.getElementById("currencyToggle").addEventListener("click", () => {
+      currency = currency === "irt" ? "usd" : "irt";
+      tgHaptic();
+      renderAll();
+    });
+
+    // Theme toggle at bottom dock
+    document.getElementById("themeToggle").addEventListener("click", () => {
+      themeOverride = isDarkMode() ? "light" : "dark";
+      localStorage.setItem("wt_theme", themeOverride);
+      tgHaptic();
+      applyTheme();
+      if (data && data.ready) renderStageAndChart();
+    });
+
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+      if (!themeOverride) {
+        applyTheme();
+        if (data && data.ready) renderStageAndChart();
+      }
+    });
+
+    function syncTgViewport() {
+      const tg = window.Telegram && window.Telegram.WebApp;
+      if (!tg) return;
+      const h = tg.viewportStableHeight || tg.viewportHeight;
+      if (h && h > 200) {
+        document.documentElement.style.setProperty("--tg-viewport-stable-height", h + "px");
+      }
+    }
+
+    async function loadDashboard() {
+      applyTheme();
+      let initData = "";
+      if (REQUIRE_TG_INITDATA && window.Telegram && window.Telegram.WebApp) {
+        const tg = window.Telegram.WebApp;
+        tg.ready();
+        tg.expand();
+        syncTgViewport();
+        if (typeof tg.onEvent === "function") {
+          tg.onEvent("viewportChanged", syncTgViewport);
+        }
+        initData = tg.initData || "";
+      }
+
+      let resp;
+      try {
+        resp = await fetch("/api/dashboard", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ initData }),
+        });
+      } catch (netErr) {
+        showError(
+          "ارتباط با سرور برقرار نشد",
+          "اتصال اینترنت را بررسی کنید و صفحه را دوباره از ربات باز کنید."
+        );
+        return;
+      }
+
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        showError(
+          "دسترسی تایید نشد",
+          err.error || "این صفحه فقط از طریق دکمه داخل ربات تلگرام برای مالک باز می‌شود."
+        );
+        return;
+      }
+
+      try {
+        data = await resp.json();
+        if (!data.ready) {
+          showError("هنوز گزارشی ثبت نشده است", "در ربات تلگرام دکمه بروزرسانی را بزنید.");
+          return;
+        }
+        document.getElementById("statusView").classList.add("hidden");
+        document.getElementById("app").classList.remove("hidden");
+        renderAll();
+      } catch (renderErr) {
+        console.error("Dashboard render error:", renderErr);
+        showError(
+          "خطا در نمایش نمودار",
+          String(renderErr && renderErr.message ? renderErr.message : renderErr)
+        );
+      }
+    }
+
+    if (REQUIRE_TG_INITDATA) {
+      const s = document.createElement("script");
+      s.src = "https://telegram.org/js/telegram-web-app.js";
+      s.onload = loadDashboard;
+      s.onerror = loadDashboard;
+      document.head.appendChild(s);
+    } else {
+      loadDashboard();
+    }
+  </script>
+</body>
+</html>

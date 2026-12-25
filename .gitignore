@@ -1,0 +1,30 @@
+# Private configuration & secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+secrets.*
+config.local.*
+
+# Local database & runtime state
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Python environments & caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# Logs & OS artifacts
+*.log
+.DS_Store
+Thumbs.db
